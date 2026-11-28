@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Componenta\Auth\Session;
 
+use Componenta\Stdlib\RandomToken;
+
 final readonly class PreAuthenticationRequestToken implements \JsonSerializable
 {
     private const int RAW_BYTES = 32;
-    private const int WIRE_LENGTH = 43;
 
     private function __construct(
         #[\SensitiveParameter]
         private string $value,
     ) {
         if (
-            strlen($this->value) !== self::WIRE_LENGTH
-            || preg_match('/\A[A-Za-z0-9_-]{43}\z/D', $this->value) !== 1
+            !RandomToken::matchesBase64Url($this->value, self::RAW_BYTES)
         ) {
             throw new \InvalidArgumentException(
                 'Pre-authentication request token is invalid.',
@@ -25,7 +25,7 @@ final readonly class PreAuthenticationRequestToken implements \JsonSerializable
 
     public static function generate(): self
     {
-        return self::fromBytes(random_bytes(self::RAW_BYTES));
+        return new self(RandomToken::generateBase64Url(self::RAW_BYTES));
     }
 
     public static function fromString(
@@ -45,7 +45,7 @@ final readonly class PreAuthenticationRequestToken implements \JsonSerializable
             );
         }
 
-        return new self(rtrim(strtr(base64_encode($bytes), '+/', '-_'), '='));
+        return new self(RandomToken::encodeBase64Url($bytes));
     }
 
 
