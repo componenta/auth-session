@@ -48,6 +48,16 @@ interface AuthSessionManagerInterface
         RevocationReason $reason,
     ): void;
 
+    /**
+     * Compensates an unpublished grant without revoking a newer generation.
+     * Match the stored session UUID, subject, generation and bearer atomically.
+     * A missing, already revoked or replaced grant is a no-op.
+     */
+    public function revokeGrant(
+        #[\SensitiveParameter] AuthSessionGrant $grant,
+        RevocationReason $reason,
+    ): void;
+
     public function revokePresentedCredential(
         #[\SensitiveParameter]
         SessionCredential $credential,
