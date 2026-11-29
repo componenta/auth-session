@@ -39,3 +39,16 @@ Metadata stores bounded scalar or null values under validated names. Numeric
 names such as `'0'` and `'42'` follow PHP's integer array-key normalization;
 their identity is preserved during persistence. Names with leading zeros such
 as `'001'` remain distinct string keys.
+
+### Grant compensation
+
+`AuthSessionManagerInterface::revokeGrant(AuthSessionGrant $grant, RevocationReason $reason): void`
+is for compensation when a newly issued bearer cannot be published. Storage
+implementations must match the UUID, subject, generation and credential in one
+atomic conditional revocation. A stale, missing or already revoked grant is a
+no-op. Do not implement this by checking currency and then calling the
+unconditional `revoke()`: a concurrent rotation can occur between them.
+
+`revoke()` and `revokePresentedCredential()` retain their session-wide
+revocation semantics for explicit logout or security actions.
+Custom session managers must implement the new method for Session 2.

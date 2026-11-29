@@ -25,16 +25,18 @@ interface AuthSessionManagerInterface
     ): ?AuthSession;
 
     /**
-     * Updates activity only while the observed generation and activity time are
-     * still current. Never revives an expired, revoked, or replaced session.
+     * Updates activity only while the observed subject, generation, activity
+     * time and deadlines match the stored snapshot. Never revives an expired,
+     * revoked or replaced session.
      */
     public function touch(AuthSession $observed): void;
 
     /**
      * Atomically replaces the bearer while preserving uuid and authenticatedAt.
      * Reauthentication requires a policy and records the supplied fresh proof
-     * separately from cumulative evidence. A concurrent generation change fails
-     * with ConcurrentSessionRotationException.
+     * separately from cumulative evidence. The stored subject must match the
+     * observed subject. A concurrent generation or activity-state change may
+     * fail with ConcurrentSessionRotationException.
      */
     public function rotate(
         AuthSession $observed,
