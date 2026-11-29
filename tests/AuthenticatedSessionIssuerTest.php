@@ -184,6 +184,11 @@ final class RecordingManagerFixture implements AuthSessionManagerInterface
 
     public function revoke(UuidInterface $sessionId, RevocationReason $reason): void {}
 
+    public function revokeGrant(AuthSessionGrant $grant, RevocationReason $reason): void
+    {
+        throw new \LogicException('Unexpected grant compensation.');
+    }
+
     public function revokePresentedCredential(
         SessionCredential $credential,
         RevocationReason $reason,
