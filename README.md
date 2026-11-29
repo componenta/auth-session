@@ -52,3 +52,10 @@ unconditional `revoke()`: a concurrent rotation can occur between them.
 `revoke()` and `revokePresentedCredential()` retain their session-wide
 revocation semantics for explicit logout or security actions.
 Custom session managers must implement the new method for Session 2.
+
+Assurance checks reject expired sessions and future authentication or
+reauthentication timestamps, including requirements without a maximum age.
+Freshness limits measure elapsed seconds in UTC rather than local wall-clock
+time, including across daylight-saving transitions. These checks apply to
+the provided snapshot; storage revocation must still be checked where the
+application requires an authoritative current session.

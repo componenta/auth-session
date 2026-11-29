@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Auth\Session;
 
 use DateTimeImmutable;
+use DateTimeZone;
 
 final readonly class AssuranceRequirement
 {
@@ -37,7 +38,13 @@ final readonly class AssuranceRequirement
         AuthSession $session,
         DateTimeImmutable $now,
     ): bool {
-        if (!$this->matches($session->evidence)) {
+        if (
+            $session->idleExpiresAt <= $now
+            || $session->absoluteExpiresAt <= $now
+            || $session->authenticatedAt > $now
+            || ($session->reauthenticatedAt !== null && $session->reauthenticatedAt > $now)
+            || !$this->matches($session->evidence)
+        ) {
             return false;
         }
 
@@ -45,22 +52,17 @@ final readonly class AssuranceRequirement
             return true;
         }
 
-        $cutoff = $now->modify(sprintf('-%d seconds', $this->maxAge));
+        // Freshness is elapsed time, independent of the caller's time zone.
+        // Wall-clock subtraction across a DST transition can be discontinuous.
+        $cutoff = $now->setTimezone(new DateTimeZone('UTC'))
+            ->modify(sprintf('-%d seconds', $this->maxAge));
 
-        if (
-            $session->authenticatedAt <= $now
-            && $session->authenticatedAt >= $cutoff
-            && (
-                $session->reauthenticatedAt === null
-                || $session->reauthenticatedAt <= $now
-            )
-        ) {
+        if ($session->authenticatedAt >= $cutoff) {
             return true;
         }
 
         if (
             $session->reauthenticatedAt !== null
-            && $session->reauthenticatedAt <= $now
             && $session->reauthenticatedAt >= $cutoff
             && $session->reauthenticationEvidence !== null
         ) {

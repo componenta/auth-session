@@ -10,6 +10,7 @@ use Componenta\Auth\Session\AuthSession;
 use Componenta\Identity\Uuid;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class AuthSessionTest extends TestCase
 {
@@ -98,6 +99,67 @@ final class AuthSessionTest extends TestCase
         ] as $requirement) {
             self::assertFalse($requirement->isSatisfiedBy($changed, $now));
             self::assertTrue($requirement->isSatisfiedBy($retained, $now));
+        }
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function sessionLifetimes(): iterable
+    {
+        yield 'before idle expiry' => ['2030-01-01T00:29:59.999999Z', true];
+        yield 'at idle expiry' => ['2030-01-01T00:30:00Z', false];
+        yield 'past idle expiry' => ['2030-01-01T00:30:01Z', false];
+        yield 'at absolute expiry' => ['2030-01-02T00:00:00Z', false];
+        yield 'before authentication' => ['2029-12-31T23:59:59Z', false];
+    }
+
+    #[DataProvider('sessionLifetimes')]
+    public function testAssuranceWithoutMaxAgeStillRequiresAnActiveSession(string $instant, bool $accepted): void
+    {
+        $session = self::session(new AuthenticationEvidence(['password']));
+        $requirement = new AssuranceRequirement(['password']);
+        self::assertSame($accepted, $requirement->isSatisfiedBy($session, new DateTimeImmutable($instant)));
+    }
+
+    public function testFutureReauthenticationDoesNotSatisfyUnboundedAssurance(): void
+    {
+        $proof = new AuthenticationEvidence(['webauthn'], ['phishing_resistant']);
+        $session = self::session(
+            $proof,
+            reauthenticatedAt: new DateTimeImmutable('2030-01-01T00:09:00Z'),
+            reauthenticationEvidence: $proof,
+        );
+        $requirement = new AssuranceRequirement(requiredCapabilities: ['phishing_resistant']);
+        self::assertFalse($requirement->isSatisfiedBy($session, new DateTimeImmutable('2030-01-01T00:08:59Z')));
+        self::assertTrue($requirement->isSatisfiedBy($session, new DateTimeImmutable('2030-01-01T00:09:00Z')));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function daylightSavingTransitions(): iterable
+    {
+        // Two unambiguous instants straddling local DST transitions.
+        yield 'spring forward' => ['2030-03-10T07:01:00Z'];
+        yield 'fall back' => ['2030-11-03T06:01:00Z'];
+    }
+
+    #[DataProvider('daylightSavingTransitions')]
+    public function testFreshnessUsesElapsedSecondsAcrossTimezoneTransitions(string $instant): void
+    {
+        $utc = new DateTimeImmutable($instant);
+        $local = $utc->setTimezone(new \DateTimeZone('America/New_York'));
+        $proof = new AuthenticationEvidence(['password']);
+        $requirement = new AssuranceRequirement(['password'], maxAge: 120);
+
+        foreach ([119 => true, 120 => true, 121 => false] as $age => $expected) {
+            $authenticated = $utc->modify(sprintf('-%d seconds', $age));
+            $session = new AuthSession(
+                Uuid::fromString('018f6d5d-3f7a-7a9b-8c2f-123456789abc'),
+                Uuid::fromString('018f6d5d-3f7a-7a9b-8c2f-123456789abd'),
+                $proof, 1, $authenticated, null, $authenticated,
+                $utc->modify('+30 minutes'), $utc->modify('+8 hours'),
+            );
+
+            self::assertSame($expected, $requirement->isSatisfiedBy($session, $utc));
+            self::assertSame($expected, $requirement->isSatisfiedBy($session, $local));
         }
     }
 
