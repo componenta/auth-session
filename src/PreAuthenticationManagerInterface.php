@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Auth\Session;
 
+use Componenta\Auth\Session\Exception\PreAuthenticationLimitExceeded;
+
 interface PreAuthenticationManagerInterface
 {
+    /** @throws PreAuthenticationLimitExceeded When issuance is limited and no grant was created. */
     public function create(int $ttlSeconds = 300): PreAuthenticationGrant;
 
     /**
