@@ -15,6 +15,7 @@ use Componenta\Auth\Session\RevocationReason;
 use Componenta\Auth\Session\RotationReason;
 use Componenta\Auth\Session\SessionCredential;
 use Componenta\Identity\IdentityInterface;
+use Componenta\Identity\IdentityProviderInterface;
 use Componenta\Identity\Uuid;
 use Componenta\Identity\UuidInterface;
 use DateTimeImmutable;
@@ -96,7 +97,7 @@ final class AuthenticatedSessionIssuerTest extends TestCase
 
     private function admission(IdentityInterface $identity): \Componenta\Auth\AuthenticationAdmission
     {
-        $provider = $this->createStub(\Componenta\Auth\IdentityProviderInterface::class);
+        $provider = $this->createStub(IdentityProviderInterface::class);
         $provider->method('findByUuid')->willReturn($identity);
         $guard = $this->createStub(\Componenta\Auth\AuthenticationGuardInterface::class);
         $guard->method('check')->willReturn(null);
