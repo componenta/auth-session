@@ -6,7 +6,7 @@
     "require": {
         "componenta/auth": "^4.0.0 || ^5.0",
         "componenta/identity": "^1.1.1",
-        "componenta/random-token": "^1.0",
+        "componenta/random-token": "^1.1",
         "php": "^8.4"
     },
     "require-dev": {

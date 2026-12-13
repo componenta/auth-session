@@ -1,8 +1,8 @@
 # Componenta Auth Session
 
-Authentication-session contracts and lifecycle for Componenta Auth 4.
+Authentication-session contracts and lifecycle for Componenta Auth 4 and 5.
 
-Version 2 requires `componenta/auth ^4.0.0` and `componenta/identity ^1.1.1`.
+This branch requires `componenta/auth ^4.0.0 || ^5.0`, `componenta/identity ^1.1.1` and `componenta/random-token ^1.1`. Session and pre-authentication credentials keep their distinct types, wire formats and redacted representations.
 
 This package owns the logical authenticated session model. It does not depend
 on `componenta/session`, HTTP, cookies, Cycle ORM or a database implementation.
