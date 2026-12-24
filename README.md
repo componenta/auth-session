@@ -1,8 +1,8 @@
 # Componenta Auth Session
 
-Authentication-session contracts and lifecycle for Componenta Auth 4 and 5.
+Authentication-session contracts and lifecycle for Componenta Auth 5.
 
-This branch requires `componenta/auth ^4.0.0 || ^5.0`, `componenta/identity ^1.1.1` and `componenta/random-token ^1.1`. Session and pre-authentication credentials keep their distinct types, wire formats and redacted representations.
+This branch requires `componenta/auth ^5.0`, `componenta/identity ^1.3` and `componenta/random-token ^1.1`. Session and pre-authentication credentials keep their distinct types, wire formats and redacted representations.
 
 This package owns the logical authenticated session model. It does not depend
 on `componenta/session`, HTTP, cookies, Cycle ORM or a database implementation.
@@ -20,7 +20,8 @@ unchanged during credential rotation or reauthentication. `reauthenticatedAt`
 and `reauthenticationEvidence` describe the latest fresh proof; `evidence`
 describes the cumulative authentication evidence.
 
-Assurance requirements always check the current `evidence` first. When `maxAge`
+Assurance requirements use `AuthenticationEvidence::isValidIdentifier()` for both methods and capabilities.
+They always check the current `evidence` first. When `maxAge`
 is set, the initial login or latest reauthentication proof must also establish
 freshness for those methods and capabilities. A privilege-change rotation can
 replace current evidence while preserving the historical reauthentication
@@ -55,7 +56,7 @@ Custom session managers must implement the new method for Session 2.
 
 Assurance checks reject expired sessions and future authentication or
 reauthentication timestamps, including requirements without a maximum age.
-Freshness limits measure elapsed seconds in UTC rather than local wall-clock
-time, including across daylight-saving transitions. These checks apply to
+Freshness limits accept any non-negative integer number of elapsed seconds.
+The exact boundary is inclusive, including microseconds and across daylight-saving transitions. These checks apply to
 the provided snapshot; storage revocation must still be checked where the
 application requires an authoritative current session.

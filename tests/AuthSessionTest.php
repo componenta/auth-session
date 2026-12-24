@@ -163,6 +163,16 @@ final class AuthSessionTest extends TestCase
         }
     }
 
+    public function testFreshnessAcceptsTheFullNonNegativeIntegerRange(): void
+    {
+        $session = self::session(new AuthenticationEvidence(['password']));
+        $now = new DateTimeImmutable('2030-01-01T00:10:00.000001+00:00');
+
+        self::assertTrue((new AssuranceRequirement(maxAge: PHP_INT_MAX))->isSatisfiedBy($session, $now));
+        self::assertFalse((new AssuranceRequirement(maxAge: 600))->isSatisfiedBy($session, $now));
+        self::assertTrue((new AssuranceRequirement(maxAge: 601))->isSatisfiedBy($session, $now));
+    }
+
     public function testRejectsSecretMetadataKeys(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -171,6 +181,33 @@ final class AuthSessionTest extends TestCase
             new AuthenticationEvidence(['session']),
             metadata: ['csrf_token' => 'secret'],
         );
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function assuranceIdentifiers(): iterable
+    {
+        yield 'punctuation' => ['a-._:1', true];
+        yield 'numeric' => ['0', true];
+        yield 'length limit' => [str_repeat('a', 128), true];
+        yield 'too long' => [str_repeat('a', 129), false];
+        yield 'empty' => ['', false];
+        yield 'invalid prefix' => ['.password', false];
+        yield 'upper case' => ['Password', false];
+        yield 'trailing newline' => ["otp\n", false];
+    }
+
+    #[DataProvider('assuranceIdentifiers')]
+    public function testRequirementsUseEvidenceIdentifiers(string $identifier, bool $valid): void
+    {
+        if (!$valid) {
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage('Assurance identifier is invalid.');
+        }
+
+        $requirement = new AssuranceRequirement([$identifier], [$identifier]);
+        $session = self::session(new AuthenticationEvidence([$identifier], [$identifier]));
+
+        self::assertTrue($requirement->isSatisfiedBy($session, $session->lastActiveAt));
     }
 
     public function testAssuranceMethodsAreAnOwnedSnapshotOfThePolicy(): void

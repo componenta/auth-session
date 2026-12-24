@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Auth\Session;
 
+use Componenta\Auth\AuthenticationEvidence;
 use DateTimeImmutable;
-use DateTimeZone;
 
 final readonly class AssuranceRequirement
 {
@@ -52,18 +52,13 @@ final readonly class AssuranceRequirement
             return true;
         }
 
-        // Freshness is elapsed time, independent of the caller's time zone.
-        // Wall-clock subtraction across a DST transition can be discontinuous.
-        $cutoff = $now->setTimezone(new DateTimeZone('UTC'))
-            ->modify(sprintf('-%d seconds', $this->maxAge));
-
-        if ($session->authenticatedAt >= $cutoff) {
+        if (self::isFresh($session->authenticatedAt, $now, $this->maxAge)) {
             return true;
         }
 
         if (
             $session->reauthenticatedAt !== null
-            && $session->reauthenticatedAt >= $cutoff
+            && self::isFresh($session->reauthenticatedAt, $now, $this->maxAge)
             && $session->reauthenticationEvidence !== null
         ) {
             return $this->matches($session->reauthenticationEvidence);
@@ -72,8 +67,17 @@ final readonly class AssuranceRequirement
         return false;
     }
 
+    private static function isFresh(DateTimeImmutable $proof, DateTimeImmutable $now, int $maxAge): bool
+    {
+        // Compare elapsed time directly. Parsing a large relative date can wrap the cutoff.
+        $seconds = $now->getTimestamp() - $proof->getTimestamp();
+
+        return $seconds < $maxAge
+            || ($seconds === $maxAge && $now->getMicrosecond() <= $proof->getMicrosecond());
+    }
+
     private function matches(
-        \Componenta\Auth\AuthenticationEvidence $evidence,
+        AuthenticationEvidence $evidence,
     ): bool {
         foreach ($this->requiredMethods as $method) {
             if (!$evidence->hasMethod($method)) {
@@ -99,11 +103,7 @@ final readonly class AssuranceRequirement
         $copy = [];
 
         foreach ($identifiers as $identifier) {
-            if (
-                $identifier === ''
-                || strlen($identifier) > 128
-                || preg_match('/\A[a-z0-9][a-z0-9._:-]*\z/D', $identifier) !== 1
-            ) {
+            if (!AuthenticationEvidence::isValidIdentifier($identifier)) {
                 throw new \InvalidArgumentException(
                     'Assurance identifier is invalid.',
                 );
